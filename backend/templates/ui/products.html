@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block title %}Productos - Inventarios{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <h1 class="h3">Productos</h1>
+  <div class="d-flex gap-2">
+    <button type="button" class="btn btn-success" data-bs-toggle="modal" data-bs-target="#createProductModal">
+      Agregar producto
+    </button>
+    <a class="btn btn-primary" href="/movimientos/nuevo/">
+      Registrar movimiento
+    </a>
+    <button type="button" class="btn btn-danger" id="bulk-delete-button" data-bs-toggle="modal" data-bs-target="#deleteProductsModal" disabled>
+      Eliminar
+    </button>
+  </div>
+</div>
+
+<!-- Buscador dinamico con HTMX -->
+<input type="search"
+       class="form-control mb-3"
+       placeholder="Buscar producto..."
+       hx-get="{% url 'product_search' %}"
+       hx-trigger="keyup changed delay:300ms"
+       hx-target="#products-table-body"
+       name="q">
+
+<form id="product-bulk-form" method="post" action="{% url 'product_bulk_delete' %}">
+  {% csrf_token %}
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle">
+      <thead>
+        <tr>
+          <th>Seleccionar</th>
+          <th>SKU</th>
+          <th>Nombre</th>
+          <th>Categoria</th>
+          <th>Proveedor</th>
+          <th class="text-end">Stock</th>
+          <th class="text-end">Minimo</th>
+        </tr>
+      </thead>
+      <tbody id="products-table-body">
+        {% include "ui/_product_table.html" with products=products %}
+      </tbody>
+    </table>
+  </div>
+</form>
+
+<div class="modal fade" id="createProductModal" tabindex="-1" aria-labelledby="createProductLabel" aria-hidden="true">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <form method="post" action="{% url 'product_create' %}" id="product-create-form">
+        {% csrf_token %}
+        <div class="modal-header">
+          <h5 class="modal-title" id="createProductLabel">Agregar producto</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+        </div>
+        <div class="modal-body">
+          {% if product_form.non_field_errors %}
+            <div class="alert alert-danger">
+              {% for error in product_form.non_field_errors %}
+                <div>{{ error }}</div>
+              {% endfor %}
+            </div>
+          {% endif %}
+          <div class="row g-3">
+            <div class="col-md-6">
+              <label class="form-label" for="{{ product_form.name.id_for_label }}">Nombre</label>
+              {{ product_form.name }}
+              {% for error in product_form.name.errors %}
+                <div class="invalid-feedback d-block">{{ error }}</div>
+              {% endfor %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="{{ product_form.sku.id_for_label }}">SKU</label>
+              {{ product_form.sku }}
+              {% for error in product_form.sku.errors %}
+                <div class="invalid-feedback d-block">{{ error }}</div>
+              {% endfor %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="{{ product_form.category.id_for_label }}">Categoria</label>
+              {{ product_form.category }}
+              {% for error in product_form.category.errors %}
+                <div class="invalid-feedback d-block">{{ error }}</div>
+              {% endfor %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="{{ product_form.supplier.id_for_label }}">Proveedor</label>
+              {{ product_form.supplier }}
+              {% for error in product_form.supplier.errors %}
+                <div class="invalid-feedback d-block">{{ error }}</div>
+              {% endfor %}
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="{{ product_form.initial_stock.id_for_label }}">Stock inicial</label>
+              {{ product_form.initial_stock }}
+              {% for error in product_form.initial_stock.errors %}
+                <div class="invalid-feedback d-block">{{ error }}</div>
+              {% endfor %}
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+          <button type="submit" class="btn btn-success">Guardar</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<div class="modal fade" id="deleteProductsModal" tabindex="-1" aria-labelledby="deleteProductsLabel" aria-hidden="true">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title" id="deleteProductsLabel">Confirmar eliminacion</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Cerrar"></button>
+      </div>
+      <div class="modal-body">
+        Esta seguro de que desea eliminar los productos seleccionados?
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancelar</button>
+        <button type="submit" class="btn btn-danger" form="product-bulk-form">Eliminar</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+  #bulk-delete-button:disabled {
+    background-color: #6c757d;
+    border-color: #6c757d;
+    cursor: not-allowed;
+  }
+</style>
+<script>
+(function() {
+  var form = document.getElementById("product-bulk-form");
+  var deleteButton = document.getElementById("bulk-delete-button");
+  if (!form || !deleteButton) {
+    return;
+  }
+
+  function updateDeleteState() {
+    var checked = form.querySelector('input[name="selected_products"]:checked');
+    deleteButton.disabled = !checked;
+  }
+
+  document.addEventListener('change', function(event) {
+    if (event.target && event.target.name === "selected_products") {
+      updateDeleteState();
+    }
+  });
+
+  document.addEventListener('htmx:afterSwap', function(event) {
+    if (event.target && event.target.id === "products-table-body") {
+      updateDeleteState();
+    }
+  });
+
+  updateDeleteState();
+})();
+</script>
+{% if product_form and product_form.errors %}
+<script>
+  document.addEventListener('DOMContentLoaded', function () {
+    var modalEl = document.getElementById('createProductModal');
+    if (modalEl) {
+      var modalInstance = bootstrap.Modal.getOrCreateInstance(modalEl);
+      modalInstance.show();
+    }
+  });
+</script>
+{% endif %}
+{% endblock %}

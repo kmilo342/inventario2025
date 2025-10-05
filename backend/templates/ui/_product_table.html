@@ -1,0 +1,23 @@
+{% for p in products %}
+<tr>
+  <td>
+    <input type="checkbox" name="selected_products" value="{{ p.id }}" class="form-check-input">
+  </td>
+  <td>{{ p.sku }}</td>
+  <td>{{ p.name }}</td>
+  <td>{{ p.category.name }}</td>
+  <td>{{ p.supplier.name|default:"" }}</td>
+  <td class="text-end">{{ p.inventory.quantity|default:"0" }}</td>
+  <td class="text-end">
+    {% if p.inventory and p.inventory.quantity < p.min_stock %}
+      <span class="text-danger fw-bold">{{ p.min_stock }}</span>
+    {% else %}
+      {{ p.min_stock }}
+    {% endif %}
+  </td>
+</tr>
+{% empty %}
+<tr>
+  <td colspan="7" class="text-muted">No hay productos.</td>
+</tr>
+{% endfor %}

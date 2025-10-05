@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+{% block title %}Dashboard - Inventarios{% endblock %}
+{% block content %}
+<h1 class="h3 mb-4">Dashboard</h1>
+
+<div class="row g-3">
+  <div class="col-sm-6 col-lg-3">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <div class="fs-1">{{ total_products }}</div>
+        <div class="text-muted">Productos</div>
+      </div>
+    </div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="card shadow-sm">
+      <div class="card-body">
+        <div class="fs-1">{{ low_stock_count }}</div>
+        <div class="text-muted">Bajo minimo</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="d-flex justify-content-between align-items-center mt-4">
+  <h2 class="h5 mb-0">Ultimos movimientos</h2>
+  <button type="button" class="btn btn-outline-danger btn-sm" id="toggle-cancel-mode">
+    Cancelar registro
+  </button>
+</div>
+<div class="table-responsive mt-2">
+  <table class="table table-sm table-striped align-middle" id="movements-table">
+    <thead>
+      <tr>
+        <th>Fecha</th>
+        <th>Producto</th>
+        <th>Tipo</th>
+        <th class="text-end">Cantidad</th>
+        <th>Nota</th>
+        <th class="cancel-column text-end d-none">Eliminar</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for m in last_movements %}
+      <tr class="{% if m.is_cancelled %}table-light text-muted cancelled-row{% endif %}">
+        <td>{{ m.created_at|date:"Y-m-d H:i" }}</td>
+        <td>{{ m.product.sku }} - {{ m.product.name }}</td>
+        <td class="movement-type">
+          {% if m.is_cancelled %}
+            <span class="badge bg-secondary">Cancelado</span>
+          {% elif m.mov_type == "IN" %}
+            <span class="badge bg-success">Entrada</span>
+          {% else %}
+            <span class="badge bg-danger">Salida</span>
+          {% endif %}
+        </td>
+        <td class="text-end">{{ m.quantity }}</td>
+        <td>{{ m.note }}</td>
+        <td class="cancel-column text-end d-none">
+          {% if not m.is_cancelled %}
+          <form method="post" action="{% url 'movement_cancel' m.pk %}" class="d-inline">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-sm btn-outline-danger">Eliminar</button>
+          </form>
+          {% else %}
+          <span class="text-muted small">Cancelado</span>
+          {% endif %}
+        </td>
+      </tr>
+      {% empty %}
+      <tr><td colspan="6" class="text-muted">Sin movimientos aun.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<style>
+  .cancelled-row td {
+    text-decoration: line-through;
+  }
+  .cancelled-row td.movement-type .badge {
+    background-color: #6c757d;
+  }
+</style>
+<script>
+(function () {
+  var toggleButton = document.getElementById('toggle-cancel-mode');
+  var table = document.getElementById('movements-table');
+  if (!toggleButton || !table) {
+    return;
+  }
+
+  var visible = false;
+  function setVisibility(show) {
+    table.querySelectorAll('.cancel-column').forEach(function (cell) {
+      if (show) {
+        cell.classList.remove('d-none');
+      } else {
+        cell.classList.add('d-none');
+      }
+    });
+    visible = show;
+  }
+
+  toggleButton.addEventListener('click', function () {
+    setVisibility(!visible);
+    toggleButton.classList.toggle('active', visible);
+  });
+
+  setVisibility(false);
+})();
+</script>
+{% endblock %}
